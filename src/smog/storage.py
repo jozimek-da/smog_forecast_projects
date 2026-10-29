@@ -1,4 +1,4 @@
-"""Proste przechowywanie danych w plikach Parquet (wystarczy na start; potem np. DuckDB)."""
+"""Simple data storage in Parquet files (enough to start with; later e.g. DuckDB)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ import pandas as pd
 
 
 def upsert_parquet(df: pd.DataFrame, path: Path, keys: list[str]) -> pd.DataFrame:
-    """Dopisuje wiersze do pliku, nadpisując istniejące o tych samych kluczach.
+    """Append rows to the file, overwriting existing rows with the same keys.
 
-    Nowsze dane wygrywają, bo GIOŚ może korygować pomiary z opóźnieniem.
+    Newer data wins, because GIOŚ may correct measurements with a delay.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():

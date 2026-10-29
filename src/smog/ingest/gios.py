@@ -1,9 +1,9 @@
-"""Klient API GIOŚ.
+"""GIOŚ API client.
 
-Dokumentacja: https://api.gios.gov.pl/pjp-api/swagger-ui/index.html
-Warunki: należy podać źródło danych (GIOŚ). Limity: dane bieżące 1500 zapytań/min,
-archiwum 2 zapytania/min. Dane bieżące są w czasie lokalnym, archiwalne w CET (UTC+1).
-Pomiary nie są weryfikowane na bieżąco i mogą się później zmienić.
+Documentation: https://api.gios.gov.pl/pjp-api/swagger-ui/index.html
+Terms: the data source (GIOŚ) must be credited. Limits: current data 1500 requests/min,
+archive 2 requests/min. Current data is in local time, archival data in CET (UTC+1).
+Measurements are not verified in real time and may change later.
 """
 
 from __future__ import annotations
@@ -24,10 +24,10 @@ _META_KEYS = {"@context", "meta", "links", "totalPages"}
 
 
 def _records(payload: dict) -> list[dict]:
-    """Zwraca listę rekordów z odpowiedzi JSON-LD.
+    """Return the list of records from a JSON-LD response.
 
-    Nazwa klucza z listą jest inna w każdym endpoincie (np. "Lista stacji pomiarowych"),
-    więc bierzemy pierwszą listę, która nie jest metadanymi.
+    The key holding the list differs per endpoint (e.g. "Lista stacji pomiarowych"),
+    so we take the first list that is not metadata.
     """
     for key, value in payload.items():
         if key not in _META_KEYS and isinstance(value, list):
@@ -36,7 +36,7 @@ def _records(payload: dict) -> list[dict]:
 
 
 def _measurements_frame(records: list[dict]) -> pd.DataFrame:
-    """Normalizuje rekordy pomiarów ("Kod stanowiska", "Data", "Wartość") do sensor_code/ts/value."""
+    """Normalize measurement records ("Kod stanowiska", "Data", "Wartość") to sensor_code/ts/value."""
     df = pd.DataFrame.from_records(records)
     if df.empty:
         return pd.DataFrame(columns=["sensor_code", "ts", "value"])
@@ -54,7 +54,7 @@ def _measurements_frame(records: list[dict]) -> pd.DataFrame:
 
 
 def local_to_utc(ts: pd.Series) -> pd.Series:
-    """Czas lokalny (CET/CEST) -> UTC. Niejednoznaczne godziny przy zmianie czasu -> NaT."""
+    """Local time (CET/CEST) -> UTC. Ambiguous hours around DST changes -> NaT."""
     return (
         pd.to_datetime(ts)
         .dt.tz_localize("Europe/Warsaw", ambiguous="NaT", nonexistent="NaT")
@@ -63,7 +63,7 @@ def local_to_utc(ts: pd.Series) -> pd.Series:
 
 
 def cet_to_utc(ts: pd.Series) -> pd.Series:
-    """Stałe UTC+1 (archiwum GIOŚ) -> UTC. Uwaga: 'Etc/GMT-1' oznacza UTC+1."""
+    """Fixed UTC+1 (GIOŚ archive) -> UTC. Note: 'Etc/GMT-1' means UTC+1."""
     return pd.to_datetime(ts).dt.tz_localize("Etc/GMT-1").dt.tz_convert("UTC")
 
 
@@ -136,13 +136,13 @@ class GiosClient:
         return None if match.empty else int(match["sensor_id"].iloc[0])
 
     def current_data(self, sensor_id: int) -> pd.DataFrame:
-        """Pomiary z ostatnich ~3 dni (czas lokalny -> UTC)."""
+        """Measurements from the last ~3 days (local time -> UTC)."""
         df = _measurements_frame(list(self._paginate(f"/data/getData/{sensor_id}")))
         df["ts_utc"] = local_to_utc(df.pop("ts"))
         return df.dropna(subset=["ts_utc"]).assign(sensor_id=sensor_id)
 
     def archive_data(self, sensor_id: int, date_from: datetime, date_to: datetime) -> pd.DataFrame:
-        """Dane archiwalne dla stanowiska (max 366 dni na zapytanie, czas CET -> UTC)."""
+        """Archival data for a sensor (max 366 days per request, CET -> UTC)."""
         frames = []
         start = date_from
         while start < date_to:

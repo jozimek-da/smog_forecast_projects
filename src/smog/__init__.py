@@ -1,1 +1,1 @@
-"""Prognoza smogu: GIOŚ + IMGW -> LightGBM -> podsumowanie LLM."""
+"""Smog forecast: GIOŚ + IMGW -> LightGBM -> LLM summary."""

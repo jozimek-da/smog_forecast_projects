@@ -1,12 +1,13 @@
-"""Klient danych synoptycznych IMGW-PIB.
+"""IMGW-PIB synoptic data client.
 
-Dokumentacja: https://danepubliczne.imgw.pl/apiinfo
-Warunki: bezpłatnie do celów prywatnych/niekomercyjnych; wymagane oznaczenie:
+Documentation: https://danepubliczne.imgw.pl/apiinfo
+Terms: free for private/non-commercial use; required attribution (in Polish):
 "Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej –
-Państwowy Instytut Badawczy" oraz informacja, że dane zostały przetworzone.
+Państwowy Instytut Badawczy" plus a note that the data has been processed.
 
-API zwraca tylko ostatni pomiar z każdej stacji, więc historię trzeba zbierać
-regularnie albo pobrać z archiwum: https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/
+The API returns only the latest measurement from each station, so history has to be
+collected regularly or downloaded from the archive:
+https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ def fetch_synop(session: requests.Session | None = None, timeout: float = 30.0) 
     df = pd.DataFrame.from_records(resp.json())
     for col in NUMERIC_COLS:
         df[col] = pd.to_numeric(df[col], errors="coerce")
-    # TODO: potwierdź strefę czasową godzina_pomiaru (dane synoptyczne zwykle są w UTC).
+    # TODO: confirm the time zone of godzina_pomiaru (synoptic data is usually in UTC).
     df["ts_utc"] = pd.to_datetime(
         df["data_pomiaru"] + " " + df["godzina_pomiaru"].str.zfill(2) + ":00"
     ).dt.tz_localize("UTC")

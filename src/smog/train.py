@@ -1,6 +1,6 @@
-"""Trening: porównanie z baseline'ami w walidacji chronologicznej + model finalny.
+"""Training: comparison with baselines in chronological validation + final model.
 
-Model: LightGBM z regresją kwantylową (q10, q50, q90) -> prognoza punktowa i przedział 80%.
+Model: LightGBM with quantile regression (q10, q50, q90) -> point forecast and 80% interval.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ LGBM_PARAMS = {"n_estimators": 500, "learning_rate": 0.05, "num_leaves": 31, "ve
 def load_training_frame(settings: Settings) -> pd.DataFrame:
     panel = make_hourly_panel(read_parquet(settings.measurements_path))
     df = build_features(panel, settings.horizon_h)
-    # Porównujemy modele na tych samych wierszach: cel i bieżący pomiar muszą istnieć.
+    # Compare models on the same rows: both the target and the current measurement must exist.
     return df.dropna(subset=["target", "lag_0"]).reset_index(drop=True)
 
 

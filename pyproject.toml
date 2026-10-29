@@ -1,11 +1,10 @@
 [project]
 name = "smog-forecast"
 version = "0.1.0"
-description = "Prognoza stężenia pyłu zawieszonego w Polsce (GIOŚ + IMGW) z podsumowaniem generowanym przez LLM"
+description = "Prognoza stężenia pyłu zawieszonego w Polsce (GIOŚ + IMGW) z komunikatem dla mieszkańców (szablon lub lokalny LLM)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "anthropic>=0.70",
     "fastapi>=0.115",
     "joblib>=1.4",
     "lightgbm>=4.5",

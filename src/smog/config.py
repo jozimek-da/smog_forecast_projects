@@ -1,4 +1,4 @@
-"""Konfiguracja z zmiennych środowiskowych (patrz .env.example)."""
+"""Configuration from environment variables (see .env.example)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,17 @@ class Settings:
     pollutant: str = field(default_factory=lambda: os.getenv("SMOG_POLLUTANT", "PM10"))
     horizon_h: int = field(default_factory=lambda: int(os.getenv("SMOG_HORIZON_H", "24")))
     threshold: float = field(default_factory=lambda: float(os.getenv("SMOG_THRESHOLD", "50")))
-    llm_model: str = field(default_factory=lambda: os.getenv("SMOG_LLM_MODEL", "claude-opus-5"))
+    summary_backend: str = field(
+        default_factory=lambda: os.getenv("SMOG_SUMMARY_BACKEND", "template")
+    )
+    ollama_model: str = field(
+        default_factory=lambda: os.getenv(
+            "SMOG_OLLAMA_MODEL", "SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M"
+        )
+    )
+    ollama_host: str = field(
+        default_factory=lambda: os.getenv("OLLAMA_HOST", "http://localhost:11434")
+    )
     mlflow_uri: str = field(
         default_factory=lambda: os.getenv("MLFLOW_TRACKING_URI", "file:./mlruns")
     )
@@ -48,6 +58,10 @@ class Settings:
     @property
     def summaries_dir(self) -> Path:
         return self.data_dir / "summaries"
+
+    @property
+    def eval_dir(self) -> Path:
+        return self.data_dir / "eval"
 
 
 def get_settings() -> Settings:

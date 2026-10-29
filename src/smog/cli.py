@@ -1,4 +1,4 @@
-"""Punkt wejścia: `smog <komenda>` (lub `python -m smog.cli <komenda>`)."""
+"""Entry point: `smog <command>` (or `python -m smog.cli <command>`)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from smog.config import Settings, get_settings
 from smog.ingest.gios import GiosClient
 from smog.ingest.imgw import fetch_synop
+from smog.llm.summary import BACKENDS, check_faithfulness, generate_summary
 from smog.storage import read_parquet, upsert_parquet
 
 MEASUREMENT_KEYS = ["station_id", "ts_utc"]
@@ -76,15 +77,30 @@ def cmd_predict(settings: Settings, args: argparse.Namespace) -> None:
     print(forecast[["station_name", "current_value", "q10", "q50", "q90"]].round(1).to_string())
 
 
+def _summary_generator(settings: Settings, backend: str):
+    kwargs = {}
+    if backend == "ollama":
+        kwargs = {"model": settings.ollama_model, "host": settings.ollama_host}
+
+    def generate(forecast: pd.DataFrame):
+        return generate_summary(
+            forecast, settings.pollutant, settings.threshold, backend=backend, **kwargs
+        )
+
+    return generate
+
+
+def _generated_by(settings: Settings, backend: str) -> str:
+    return f"ollama:{settings.ollama_model}" if backend == "ollama" else backend
+
+
 def cmd_summarize(settings: Settings, args: argparse.Namespace) -> None:
-    from smog.llm.summary import check_faithfulness, generate_summary
     from smog.predict import forecast_log_path
 
+    backend = getattr(args, "backend", None) or settings.summary_backend
     log = read_parquet(forecast_log_path(settings))
     forecast = log[log["origin_ts_utc"] == log["origin_ts_utc"].max()]
-    summary = generate_summary(
-        forecast, settings.pollutant, settings.threshold, model=settings.llm_model
-    )
+    summary = _summary_generator(settings, backend)(forecast)
     issues = check_faithfulness(summary, forecast, settings.threshold)
 
     origin = forecast["origin_ts_utc"].max()
@@ -92,7 +108,7 @@ def cmd_summarize(settings: Settings, args: argparse.Namespace) -> None:
     path = settings.summaries_dir / f"summary_{origin:%Y%m%dT%H}.json"
     record = {
         "origin_ts_utc": origin.isoformat(),
-        "llm_model": settings.llm_model,
+        "generated_by": _generated_by(settings, backend),
         "faithfulness_issues": issues,
         **summary.model_dump(),
     }
@@ -100,6 +116,21 @@ def cmd_summarize(settings: Settings, args: argparse.Namespace) -> None:
     print(summary.headline)
     if issues:
         print("UWAGA - niezgodności z prognozą:", *issues, sep="\n  ")
+
+
+def cmd_eval_summaries(settings: Settings, args: argparse.Namespace) -> None:
+    from smog.llm.evaluate import eval_report, evaluate_backends
+    from smog.predict import forecast_log_path
+
+    log = read_parquet(forecast_log_path(settings))
+    generators = {
+        _generated_by(settings, b): _summary_generator(settings, b) for b in args.backends
+    }
+    results = evaluate_backends(log, generators, settings.threshold, last_n=args.last)
+
+    settings.eval_dir.mkdir(parents=True, exist_ok=True)
+    results.to_csv(settings.eval_dir / "summary_eval.csv", index=False)
+    print(eval_report(results).round(2).to_string())
 
 
 def cmd_pipeline(settings: Settings, args: argparse.Namespace) -> None:
@@ -125,10 +156,18 @@ def main() -> None:
         ("ingest", cmd_ingest, "pobierz bieżące pomiary GIOŚ i IMGW"),
         ("train", cmd_train, "walidacja + trening modelu (MLflow)"),
         ("predict", cmd_predict, "prognoza z najnowszych danych"),
-        ("summarize", cmd_summarize, "podsumowanie prognozy przez LLM"),
         ("pipeline", cmd_pipeline, "ingest + predict + summarize (codzienny job)"),
     ]:
         sub.add_parser(name, help=help_).set_defaults(func=func)
+
+    p = sub.add_parser("summarize", help="komunikat na podstawie prognozy")
+    p.add_argument("--backend", choices=BACKENDS, help="domyślnie SMOG_SUMMARY_BACKEND")
+    p.set_defaults(func=cmd_summarize)
+
+    p = sub.add_parser("eval-summaries", help="ewaluacja backendów komunikatów")
+    p.add_argument("--backends", nargs="+", choices=BACKENDS, default=list(BACKENDS))
+    p.add_argument("--last", type=int, default=30, help="liczba ostatnich prognoz")
+    p.set_defaults(func=cmd_eval_summaries)
 
     args = parser.parse_args()
     args.func(get_settings(), args)

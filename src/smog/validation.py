@@ -1,4 +1,4 @@
-"""Walidacja chronologiczna (rolling origin) bez przecieku przyszłości."""
+"""Chronological validation (rolling origin) without leaking the future."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ class Fold:
 
 
 def rolling_origin_folds(origins: pd.Series, n_folds: int, test_days: int) -> list[Fold]:
-    """Kolejne okna testowe po `test_days` dni, kończące się na ostatnim punkcie danych."""
+    """Consecutive test windows of `test_days` days, ending at the last data point."""
     end = origins.max() + pd.Timedelta(hours=1)
     folds = []
     for k in range(n_folds, 0, -1):
@@ -26,10 +26,10 @@ def rolling_origin_folds(origins: pd.Series, n_folds: int, test_days: int) -> li
 
 
 def split(df: pd.DataFrame, fold: Fold) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Trening: tylko wiersze, których CEL był znany przed startem testu.
+    """Train: only rows whose TARGET was known before the test start.
 
-    Filtrowanie po `ts_utc` < test_start to klasyczny błąd: wiersz z ts = test_start - 1h
-    ma cel w okresie testowym, więc model "widziałby" fragment testu.
+    Filtering on `ts_utc` < test_start is a classic mistake: a row with ts = test_start - 1h
+    has its target in the test period, so the model would "see" part of the test.
     """
     train = df[df["target_ts_utc"] < fold.test_start]
     test = df[(df["ts_utc"] >= fold.test_start) & (df["ts_utc"] < fold.test_end)]

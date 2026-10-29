@@ -1,4 +1,4 @@
-"""REST API: najnowsza prognoza i podsumowanie. Uruchom: uvicorn smog.api:app"""
+"""REST API: latest forecast and summary. Run: uvicorn smog.api:app"""
 
 from __future__ import annotations
 

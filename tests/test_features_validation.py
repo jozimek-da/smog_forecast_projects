@@ -15,7 +15,7 @@ def measurements() -> pd.DataFrame:
         for sid in (1, 2)
     ]
     df = pd.concat(frames, ignore_index=True)
-    return df.drop(index=[5, 6, 7])  # luka w danych
+    return df.drop(index=[5, 6, 7])  # gap in the data
 
 
 def test_panel_fills_gaps_with_nan(measurements):
@@ -36,7 +36,7 @@ def test_lags_respect_time_not_row_position(measurements):
 def test_no_lag_reaches_into_future(measurements):
     df = build_features(make_hourly_panel(measurements), horizon_h=24)
     station = df[df["station_id"] == 1].reset_index(drop=True)
-    # Zmiana przyszłej wartości nie może zmienić cech w chwili t.
+    # Changing a future value must not change the features at time t.
     modified = make_hourly_panel(measurements)
     mask = (modified["station_id"] == 1) & (modified["ts_utc"] > station["ts_utc"][200])
     modified.loc[mask, "value"] = 9999

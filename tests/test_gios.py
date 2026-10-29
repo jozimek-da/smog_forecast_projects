@@ -53,7 +53,7 @@ def test_stations_parsed():
 
 def test_current_data_converts_local_time_to_utc():
     df = _client(DATA_PAGE).current_data(sensor_id=1)
-    # Styczeń = CET (UTC+1)
+    # January = CET (UTC+1)
     assert df["ts_utc"].iloc[0] == pd.Timestamp("2026-01-15 11:00", tz="UTC")
     assert df["value"].isna().sum() == 1
 

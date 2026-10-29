@@ -17,3 +17,13 @@ services:
     command: ["mlflow", "ui", "--host", "0.0.0.0", "--backend-store-uri", "file:///mlruns"]
     ports: ["5000:5000"]
     volumes: ["./mlruns:/mlruns"]
+
+  # Optional local LLM: docker compose --profile llm up -d ollama
+  ollama:
+    image: ollama/ollama
+    profiles: ["llm"]
+    ports: ["11434:11434"]
+    volumes: ["ollama:/root/.ollama"]
+
+volumes:
+  ollama:

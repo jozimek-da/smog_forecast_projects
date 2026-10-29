@@ -1,7 +1,7 @@
-"""Cechy do prognozy stężenia na `horizon_h` godzin naprzód.
+"""Features for forecasting concentration `horizon_h` hours ahead.
 
-Zasada: w wierszu dla chwili t (origin) wolno używać tylko informacji znanych w chwili t.
-Cel (target) to wartość w t + horizon_h.
+Rule: a row for time t (origin) may only use information known at time t.
+The target is the value at t + horizon_h.
 """
 
 from __future__ import annotations
@@ -26,9 +26,9 @@ FEATURE_COLS = [
 
 
 def make_hourly_panel(measurements: pd.DataFrame) -> pd.DataFrame:
-    """Regularna siatka godzinowa per stacja; brakujące godziny jako NaN.
+    """Regular hourly grid per station; missing hours become NaN.
 
-    Bez tego `shift(24)` nie oznaczałby "24 godziny wcześniej" przy lukach w danych.
+    Without it, `shift(24)` would not mean "24 hours earlier" when the data has gaps.
     """
     frames = []
     for station_id, group in measurements.groupby("station_id"):
@@ -49,7 +49,7 @@ def build_features(panel: pd.DataFrame, horizon_h: int) -> pd.DataFrame:
     df["roll_mean_168"] = by_station.transform(lambda s: s.rolling(168, min_periods=72).mean())
     df["roll_std_24"] = by_station.transform(lambda s: s.rolling(24, min_periods=12).std())
 
-    # Kalendarz dla chwili, którą prognozujemy - jest znany z góry, więc to nie przeciek.
+    # Calendar for the forecasted time - it is known in advance, so this is not leakage.
     df["target_ts_utc"] = df["ts_utc"] + pd.Timedelta(hours=horizon_h)
     target_local = df["target_ts_utc"].dt.tz_convert("Europe/Warsaw")
     df["target_hour"] = target_local.dt.hour
@@ -57,12 +57,12 @@ def build_features(panel: pd.DataFrame, horizon_h: int) -> pd.DataFrame:
     df["target_month"] = target_local.dt.month
     df["heating_season"] = target_local.dt.month.isin(HEATING_MONTHS).astype(int)
 
-    # Baseline sezonowy: wartość sprzed tygodnia względem chwili docelowej.
+    # Seasonal baseline: the value one week before the target time.
     df["seasonal_naive"] = by_station.shift(168 - horizon_h) if horizon_h < 168 else pd.NA
     df["target"] = by_station.shift(-horizon_h)
 
-    # TODO: cechy pogodowe. Obserwacje IMGW z chwili t są dozwolone (opóźnione);
-    # pogoda z chwili docelowej musi pochodzić z PROGNOZY pogody, nie z pomiaru.
+    # TODO: weather features. IMGW observations from time t are allowed (lagged);
+    # weather at the target time must come from a weather FORECAST, not a measurement.
     return df
 
 

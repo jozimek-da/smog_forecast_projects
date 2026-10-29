@@ -1,6 +1,6 @@
-# Codzienna prognoza: pobranie danych -> prognoza -> podsumowanie LLM -> commit wyników.
-# Wymaga: wytrenowanego modelu w models/ (commit po `smog train`), danych w data/
-# oraz sekretów repo: ANTHROPIC_API_KEY i zmiennej SMOG_STATION_IDS.
+# Daily forecast: fetch data -> forecast -> message (template backend) -> commit results.
+# Requires: a trained model in models/ (committed after `smog train`), data in data/,
+# and the repo variable SMOG_STATION_IDS. No API keys or secrets needed.
 name: Daily forecast
 
 on:
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SMOG_STATION_IDS: ${{ vars.SMOG_STATION_IDS }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      SMOG_SUMMARY_BACKEND: template
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

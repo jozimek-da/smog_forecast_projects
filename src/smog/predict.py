@@ -1,4 +1,4 @@
-"""Prognoza z najnowszych danych + log prognoz (do śledzenia trafności na żywo)."""
+"""Forecast from the latest data + forecast log (for tracking live accuracy)."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def predict_latest(settings: Settings) -> pd.DataFrame:
 
 
 def track_record(settings: Settings) -> pd.DataFrame:
-    """Łączy zapisane prognozy z pomiarami, które pojawiły się później."""
+    """Join logged forecasts with the measurements that arrived later."""
     log = read_parquet(forecast_log_path(settings))
     actual = read_parquet(settings.measurements_path)[["station_id", "ts_utc", "value"]]
     merged = log.merge(
