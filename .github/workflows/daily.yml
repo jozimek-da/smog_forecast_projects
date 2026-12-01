@@ -1,11 +1,13 @@
 # Daily forecast: fetch data -> forecast -> message (template backend) -> commit results.
 # Requires: a trained model in models/ (committed after `smog train`), data in data/,
 # and the repo variable SMOG_STATION_IDS. No API keys or secrets needed.
+#
+# Manual only for now: without a committed model and data every scheduled run failed,
+# and GitHub e-mailed about each failure. Add back `schedule: - cron: "17 5 * * *"`
+# once the model, data and SMOG_STATION_IDS are in place.
 name: Daily forecast
 
 on:
-  schedule:
-    - cron: "17 5 * * *"  # 05:17 UTC
   workflow_dispatch:
 
 permissions:
