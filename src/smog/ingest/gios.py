@@ -36,7 +36,10 @@ def _records(payload: dict) -> list[dict]:
 
 
 def _measurements_frame(records: list[dict]) -> pd.DataFrame:
-    """Normalize measurement records ("Kod stanowiska", "Data", "Wartość") to sensor_code/ts/value."""
+    """Normalize measurement records ("Kod stanowiska", "Data", "Wartość").
+
+    Output columns: sensor_code, ts, value.
+    """
     df = pd.DataFrame.from_records(records)
     if df.empty:
         return pd.DataFrame(columns=["sensor_code", "ts", "value"])
@@ -90,7 +93,9 @@ class GiosClient:
             time.sleep(self.archive_interval_s - elapsed)
         self._last_archive_call = time.monotonic()
 
-    def _paginate(self, path: str, params: dict | None = None, archive: bool = False) -> Iterator[dict]:
+    def _paginate(
+        self, path: str, params: dict | None = None, archive: bool = False
+    ) -> Iterator[dict]:
         page = 0
         while True:
             if archive:

@@ -14,9 +14,9 @@ services:
 
   mlflow:
     image: ghcr.io/mlflow/mlflow:latest
-    command: ["mlflow", "ui", "--host", "0.0.0.0", "--backend-store-uri", "file:///mlruns"]
+    command: ["mlflow", "ui", "--host", "0.0.0.0", "--backend-store-uri", "sqlite:////mlflow/mlflow.db"]
     ports: ["5000:5000"]
-    volumes: ["./mlruns:/mlruns"]
+    volumes: ["./mlflow.db:/mlflow/mlflow.db"]
 
   # Optional local LLM: docker compose --profile llm up -d ollama
   ollama:

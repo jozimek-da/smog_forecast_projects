@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from smog.features import build_features, make_hourly_panel
+from smog.ingest.weather import to_features
 from smog.validation import Fold, rolling_origin_folds, split
 
 
@@ -43,9 +44,7 @@ def test_no_lag_reaches_into_future(measurements):
     df2 = build_features(modified, horizon_h=24)
     station2 = df2[df2["station_id"] == 1].reset_index(drop=True)
     feature_cols = [c for c in df.columns if c.startswith(("lag_", "roll_"))]
-    pd.testing.assert_frame_equal(
-        station.loc[:200, feature_cols], station2.loc[:200, feature_cols]
-    )
+    pd.testing.assert_frame_equal(station.loc[:200, feature_cols], station2.loc[:200, feature_cols])
 
 
 def test_split_excludes_rows_whose_target_is_in_test_period(measurements):
@@ -58,6 +57,33 @@ def test_split_excludes_rows_whose_target_is_in_test_period(measurements):
     assert train["target_ts_utc"].max() < fold.test_start
     assert train["ts_utc"].max() < fold.test_start - pd.Timedelta(hours=23)
     assert test["ts_utc"].min() >= fold.test_start
+
+
+def test_weather_is_joined_at_target_time_not_origin(measurements):
+    panel = make_hourly_panel(measurements)
+    weather = panel[["station_id", "ts_utc"]].copy()
+    weather["wx_temp"] = weather["ts_utc"].dt.hour  # temperature = hour of day, easy to check
+    df = build_features(panel, horizon_h=5, weather=weather)
+    row = df[df["station_id"] == 1].iloc[100]
+    assert row["wx_temp"] == (row["ts_utc"] + pd.Timedelta(hours=5)).hour
+
+
+def test_wind_direction_becomes_components():
+    raw = pd.DataFrame(
+        {
+            "station_id": [1, 1],
+            "ts_utc": pd.date_range("2025-01-01", periods=2, freq="h", tz="UTC"),
+            "temperature_2m": 0.0,
+            "relative_humidity_2m": 50.0,
+            "wind_speed_10m": 2.0,
+            "wind_direction_10m": [270.0, 0.0],  # from the west, from the north
+            "precipitation": 0.0,
+            "surface_pressure": 1000.0,
+        }
+    )
+    wx = to_features(raw)
+    assert wx["wx_wind_u"].round(6).tolist() == [2.0, 0.0]  # westerly wind blows east
+    assert wx["wx_wind_v"].round(6).tolist() == [0.0, -2.0]  # northerly wind blows south
 
 
 def test_rolling_origin_folds_are_consecutive(measurements):

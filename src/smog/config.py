@@ -36,7 +36,7 @@ class Settings:
         default_factory=lambda: os.getenv("OLLAMA_HOST", "http://localhost:11434")
     )
     mlflow_uri: str = field(
-        default_factory=lambda: os.getenv("MLFLOW_TRACKING_URI", "file:./mlruns")
+        default_factory=lambda: os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
     )
 
     @property
@@ -50,6 +50,10 @@ class Settings:
     @property
     def synop_path(self) -> Path:
         return self.data_dir / "raw" / "imgw" / "synop.parquet"
+
+    @property
+    def weather_history_path(self) -> Path:
+        return self.data_dir / "raw" / "weather" / "forecast_history.parquet"
 
     @property
     def forecasts_dir(self) -> Path:

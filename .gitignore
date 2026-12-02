@@ -6,6 +6,8 @@ __pycache__/
 .ruff_cache/
 mlruns/
 mlartifacts/
+mlflow.db
+*.log
 *.egg-info/
 dist/
 .ipynb_checkpoints/

@@ -9,6 +9,7 @@ import pandas as pd
 
 from smog.config import Settings
 from smog.features import build_features, make_hourly_panel, to_model_matrix
+from smog.ingest import weather
 from smog.storage import read_parquet, upsert_parquet
 
 
@@ -21,7 +22,12 @@ def predict_latest(settings: Settings) -> pd.DataFrame:
     models = joblib.load(model_path)
 
     panel = make_hourly_panel(read_parquet(settings.measurements_path))
-    df = build_features(panel, settings.horizon_h).dropna(subset=["lag_0"])
+    stations = read_parquet(settings.stations_path)
+    live = weather.for_stations(
+        stations[stations["station_id"].isin(panel["station_id"].unique())], weather.fetch_live
+    )
+    df = build_features(panel, settings.horizon_h, weather.to_features(live))
+    df = df.dropna(subset=["lag_0"])
     latest = df.loc[df.groupby("station_id")["ts_utc"].idxmax()].reset_index(drop=True)
 
     X = to_model_matrix(latest)
@@ -31,7 +37,6 @@ def predict_latest(settings: Settings) -> pd.DataFrame:
     for q, model in models.items():
         out[f"q{int(q * 100)}"] = model.predict(X).clip(min=0)
 
-    stations = read_parquet(settings.stations_path)
     out = out.merge(stations, on="station_id", how="left")
     out["pollutant"] = settings.pollutant
     out["model_version"] = model_path.name

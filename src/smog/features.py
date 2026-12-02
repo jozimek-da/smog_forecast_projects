@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from smog.ingest.weather import WEATHER_COLS
+
 LAGS = (1, 2, 3, 6, 12, 24, 48, 168)
 HEATING_MONTHS = (10, 11, 12, 1, 2, 3, 4)
 
@@ -38,7 +40,10 @@ def make_hourly_panel(measurements: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(frames).rename_axis("ts_utc").reset_index()
 
 
-def build_features(panel: pd.DataFrame, horizon_h: int) -> pd.DataFrame:
+def build_features(
+    panel: pd.DataFrame, horizon_h: int, weather: pd.DataFrame | None = None
+) -> pd.DataFrame:
+    """`weather`: output of `ingest.weather.to_features` - FORECASTS, joined at the target time."""
     df = panel.sort_values(["station_id", "ts_utc"]).reset_index(drop=True)
     by_station = df.groupby("station_id")["value"]
 
@@ -61,12 +66,20 @@ def build_features(panel: pd.DataFrame, horizon_h: int) -> pd.DataFrame:
     df["seasonal_naive"] = by_station.shift(168 - horizon_h) if horizon_h < 168 else pd.NA
     df["target"] = by_station.shift(-horizon_h)
 
-    # TODO: weather features. IMGW observations from time t are allowed (lagged);
-    # weather at the target time must come from a weather FORECAST, not a measurement.
+    # Weather at the target time comes from a FORECAST (known at the origin), never from a
+    # measurement taken at the target time.
+    if weather is not None:
+        df = df.merge(
+            weather.rename(columns={"ts_utc": "target_ts_utc"}),
+            on=["station_id", "target_ts_utc"],
+            how="left",
+        )
     return df
 
 
-def to_model_matrix(df: pd.DataFrame) -> pd.DataFrame:
-    X = df[FEATURE_COLS].copy()
+def to_model_matrix(df: pd.DataFrame, with_weather: bool = True) -> pd.DataFrame:
+    """Missing weather columns become NaN, which LightGBM treats as 'unknown'."""
+    cols = FEATURE_COLS + (WEATHER_COLS if with_weather else [])
+    X = df.reindex(columns=cols).copy()
     X["station_id"] = X["station_id"].astype("category")
     return X

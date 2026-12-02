@@ -53,6 +53,19 @@ def cmd_backfill(settings: Settings, args: argparse.Namespace) -> None:
         upsert_parquet(df, settings.measurements_path, keys=MEASUREMENT_KEYS)
 
 
+def cmd_weather(settings: Settings, args: argparse.Namespace) -> None:
+    from smog.ingest import weather
+
+    stations = read_parquet(settings.stations_path)
+    stations = stations[stations["station_id"].isin(_require_stations(settings))]
+    end = datetime.now().date()
+    df = weather.for_stations(
+        stations, weather.fetch_history, start=end - timedelta(days=args.days), end=end
+    )
+    df = upsert_parquet(df, settings.weather_history_path, keys=["station_id", "ts_utc"])
+    print(f"Prognozy pogody: {len(df)} wierszy, {df['station_id'].nunique()} stacji")
+
+
 def cmd_ingest(settings: Settings, args: argparse.Namespace) -> None:
     client = GiosClient()
     frames = [
@@ -151,6 +164,10 @@ def main() -> None:
     p = sub.add_parser("backfill", help="pobierz dane historyczne z archiwum GIOŚ")
     p.add_argument("--days", type=int, default=730)
     p.set_defaults(func=cmd_backfill)
+
+    p = sub.add_parser("weather", help="pobierz archiwalne prognozy pogody (Open-Meteo)")
+    p.add_argument("--days", type=int, default=730)
+    p.set_defaults(func=cmd_weather)
 
     for name, func, help_ in [
         ("ingest", cmd_ingest, "pobierz bieżące pomiary GIOŚ i IMGW"),

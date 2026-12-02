@@ -244,8 +244,10 @@ def check_faithfulness(
         if s.station_id not in by_id.index:
             issues.append(f"Nieznana stacja w stations_at_risk: {s.station_id}")
         elif abs(s.q50 - by_id.loc[s.station_id, "q50"]) > tol:
-            issues.append(f"Stacja {s.station_id}: q50={s.q50}, a w prognozie "
-                          f"{by_id.loc[s.station_id, 'q50']:.1f}")
+            issues.append(
+                f"Stacja {s.station_id}: q50={s.q50}, a w prognozie "
+                f"{by_id.loc[s.station_id, 'q50']:.1f}"
+            )
     if missing := expected_risk - reported_risk:
         issues.append(f"Pominięte stacje z przekroczeniem: {sorted(missing)}")
     if extra := (reported_risk & set(by_id.index)) - expected_risk:
